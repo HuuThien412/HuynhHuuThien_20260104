@@ -5,31 +5,34 @@ let bcrypt = require('bcrypt')
 let jwt = require('jsonwebtoken')
 let crypto = require('crypto')
 const { CheckLogin } = require("../utils/authHandler");
-let mongoose = require('mongoose')
 let cartModel = require('../schemas/carts')
+let roleModel = require('../schemas/roles')
 const { ChangePasswordValidator, validatedResult } = require("../utils/validateHandler");
 
 router.post('/register', async function (req, res, next) {
-    let session = await mongoose.startSession();
-    session.startTransaction()
     try {
-        //transaction
         let { username, password, email } = req.body;
+        let userRole = await roleModel.findOne({ name: "USER", isDeleted: false });
+
+        if (!userRole) {
+            userRole = await roleModel.create({
+                name: "USER",
+                description: "Default role for registered users"
+            });
+        }
+
         let newUser = await userController.CreateAnUser(
-            username, password, email, "69b0ddec842e41e8160132b8", session
+            username, password, email, userRole._id
         );
+
         let newCart = new cartModel({
             user: newUser._id
         })
-        await newCart.save({ session })
+        await newCart.save()
         await newCart.populate('user')
-        await session.commitTransaction()
-        await session.endSession()
         res.send(newCart)
 
     } catch (error) {
-        await session.abortTransaction()
-        await session.endSession()
         res.status(404).send(error.message)
     }
 
